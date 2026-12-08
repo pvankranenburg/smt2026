@@ -20,7 +20,7 @@ Two tones at once, starting a perfect fifth apart (220 Hz and 330 Hz). Each tone
 
 [sinusoid.html](sinusoid.html)
 
-One sine wave, for the shape y(t) = A sin(2πft + φ). Sliders set frequency, phase, and amplitude. The graph shows the first 20 milliseconds, and the same wave can be played.
+One sine wave, for the shape y(t) = A sin(2πft + φ). Sliders set frequency, period, phase, and amplitude. The graph shows the first 20 milliseconds, and the same wave can be played.
 
 Sound on every page starts only after you turn it on.
 
