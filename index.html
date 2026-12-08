@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>smt2026</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { margin-bottom: 10px; }
+    .explain {
+      max-width: 760px;
+      margin: 0 0 22px;
+      color: #ccc;
+      font-size: 0.95em;
+      line-height: 1.45;
+      text-align: center;
+    }
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 760px;
+      max-width: 100%;
+      margin-bottom: 30px;
+    }
+    a.card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    a.card:hover,
+    a.card:focus {
+      border-color: #00ffcc;
+      outline: none;
+    }
+    a.card h2 {
+      margin: 0 0 8px;
+      font-size: 1.2em;
+    }
+    a.card p {
+      margin: 0;
+      color: #ccc;
+      font-size: 0.95em;
+      line-height: 1.45;
+    }
+    a.card .open {
+      display: inline-block;
+      margin-top: 12px;
+      color: #00ffcc;
+      font-size: 0.85em;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>smt2026</h1>
+  <p class="explain">
+    Three browser tools for hearing and seeing sine waves and harmonics.
+    Sound starts when you turn it on inside a page.
+  </p>
+
+  <div class="cards">
+    <a class="card" href="harmonics_withgraph_detune.html">
+      <h2>Partial Volume Mixer</h2>
+      <p>
+        One tone, with a fundamental and ten overtones. The base frequency
+        starts at A3 (220 Hz) and can be changed. Each partial has its own
+        amplitude, detune, and on/off switch. The graph draws the sum.
+      </p>
+      <span class="open">Open</span>
+    </a>
+
+    <a class="card" href="harmonics_twotones_withgraph_detune_cents_switch.html">
+      <h2>Dual Tone Harmonic Mixer</h2>
+      <p>
+        Two tones at once, starting a perfect fifth apart (220 Hz and 330 Hz).
+        Each tone has its own base frequency, master volume, and harmonic
+        series. Frequencies can be edited in hertz or in cents.
+      </p>
+      <span class="open">Open</span>
+    </a>
+
+    <a class="card" href="sinusoid.html">
+      <h2>Sinusoid</h2>
+      <p>
+        One sine wave, for the shape y(t) = A sin(2πft + φ). Sliders set
+        frequency, phase, and amplitude. The graph shows the first 20
+        milliseconds, and the same wave can be played.
+      </p>
+      <span class="open">Open</span>
+    </a>
+  </div>
+</body>
+</html>
