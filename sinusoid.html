@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sinusoid</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { margin-bottom: 10px; }
+
+    .explain, .caption {
+      max-width: 760px;
+      margin: 0 0 14px;
+      color: #ccc;
+      font-size: 0.95em;
+      line-height: 1.45;
+      text-align: center;
+    }
+    .caption { margin-top: 8px; }
+
+    .equation {
+      margin: 0 0 16px;
+      color: #00ffcc;
+      font-size: 1.25em;
+    }
+
+    #toggleSound {
+      margin-bottom: 10px;
+      padding: 12px 64px;
+      min-width: 320px;
+      max-width: 90vw;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: none;
+      font-weight: bold;
+      font-size: 1.1em;
+      cursor: pointer;
+      white-space: nowrap;
+      color: white;
+      background-color: #007bff;
+    }
+    #toggleSound.off { background-color: #d33; }
+
+    canvas {
+      background-color: #000;
+      border: 1px solid #444;
+      border-radius: 6px;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 780px;
+      margin-top: 8px;
+      margin-bottom: 30px;
+    }
+    .control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #222;
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    label {
+      width: 110px;
+      text-align: left;
+      font-size: 0.85em;
+      flex-shrink: 0;
+    }
+    input[type=range] { flex: 1; margin: 0 8px; }
+    .readout {
+      width: 210px;
+      text-align: right;
+      color: #aaa;
+      font-size: 0.85em;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>Sinusoid</h1>
+  <p class="explain">
+    A sinusoid is a smooth wave that repeats forever:
+    y(t) = A sin(2πft + φ).
+    Frequency f is how many cycles fit in one second.
+    Amplitude A is how far the wave swings from zero.
+    Phase φ slides the wave in time, which sets its value at t = 0.
+  </p>
+  <p class="equation" id="equation"></p>
+  <button id="toggleSound" class="off">Turn Sound On</button>
+  <canvas id="waveform" width="800" height="260"></canvas>
+  <p class="caption">
+    The graph shows the first 20 ms. The faint lines are amplitude +1 and −1.
+  </p>
+
+  <div class="slider-group">
+    <div class="control">
+      <label for="frequency">Frequency</label>
+      <input id="frequency" type="range" min="20" max="1000" step="1" value="220">
+      <span id="frequencyValue" class="readout"></span>
+    </div>
+    <div class="control">
+      <label for="phase">Phase</label>
+      <input id="phase" type="range" min="-180" max="180" step="1" value="0">
+      <span id="phaseValue" class="readout"></span>
+    </div>
+    <div class="control">
+      <label for="amplitude">Amplitude</label>
+      <input id="amplitude" type="range" min="0" max="1" step="0.01" value="0.80">
+      <span id="amplitudeValue" class="readout"></span>
+    </div>
+  </div>
+
+  <script>
+    const windowSeconds = 0.02;
+    // Full-scale amplitude stays at a comfortable listening level.
+    const outputGain = 0.2;
+
+    const toggleBtn = document.getElementById("toggleSound");
+    const equationEl = document.getElementById("equation");
+    const frequencySlider = document.getElementById("frequency");
+    const phaseSlider = document.getElementById("phase");
+    const amplitudeSlider = document.getElementById("amplitude");
+    const frequencyValue = document.getElementById("frequencyValue");
+    const phaseValue = document.getElementById("phaseValue");
+    const amplitudeValue = document.getElementById("amplitudeValue");
+    const canvas = document.getElementById("waveform");
+    const ctx = canvas.getContext("2d");
+
+    let frequency = parseFloat(frequencySlider.value);
+    let phaseDeg = parseFloat(phaseSlider.value);
+    let amplitude = parseFloat(amplitudeSlider.value);
+
+    let audioCtx = null;
+    let osc = null;
+    let gain = null;
+    let isPlaying = false;
+
+    function phaseRadians() {
+      return phaseDeg * Math.PI / 180;
+    }
+
+    function signedDegrees(deg) {
+      const sign = deg < 0 ? "−" : "+";
+      return sign + " " + Math.abs(deg).toFixed(0) + "°";
+    }
+
+    function updateReadouts() {
+      const periodMs = 1000 / frequency;
+      frequencyValue.textContent =
+        frequency.toFixed(0) + " Hz – period " + periodMs.toFixed(2) + " ms";
+      const radians = phaseRadians();
+      const degText = (phaseDeg < 0 ? "−" : "") + Math.abs(phaseDeg).toFixed(0);
+      const radText = (radians < 0 ? "−" : "") + Math.abs(radians).toFixed(2);
+      phaseValue.textContent = degText + "° – " + radText + " rad";
+      amplitudeValue.textContent = amplitude.toFixed(2);
+      equationEl.textContent =
+        "y(t) = " + amplitude.toFixed(2) +
+        " · sin(2π · " + frequency.toFixed(0) +
+        " · t " + signedDegrees(phaseDeg) + ")";
+    }
+
+    function drawWaveform() {
+      const width = canvas.width;
+      const height = canvas.height;
+      const gutter = 22;
+      const plotLeft = 12;
+      const plotRight = width - 12;
+      const mid = (height - gutter) / 2;
+      const scale = mid - 12;
+      const phase = phaseRadians();
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = "12px sans-serif";
+      ctx.lineWidth = 1;
+
+      function yOf(value) {
+        return mid - value * scale;
+      }
+      function xOf(t) {
+        return plotLeft + (t / windowSeconds) * (plotRight - plotLeft);
+      }
+
+      ctx.beginPath();
+      ctx.strokeStyle = "#2a2a2a";
+      ctx.moveTo(plotLeft, yOf(1));
+      ctx.lineTo(plotRight, yOf(1));
+      ctx.moveTo(plotLeft, yOf(-1));
+      ctx.lineTo(plotRight, yOf(-1));
+      ctx.stroke();
+
+      ctx.fillStyle = "#888";
+      ctx.textAlign = "left";
+      ctx.fillText("+1", plotLeft + 4, yOf(1) + 14);
+      ctx.fillText("−1", plotLeft + 4, yOf(-1) - 4);
+      ctx.fillText("0", plotLeft, height - 6);
+      ctx.textAlign = "center";
+      ctx.fillText("10 ms", (plotLeft + plotRight) / 2, height - 6);
+      ctx.textAlign = "right";
+      ctx.fillText("20 ms", plotRight, height - 6);
+
+      ctx.beginPath();
+      ctx.strokeStyle = "#444";
+      ctx.moveTo(plotLeft, mid);
+      ctx.lineTo(plotRight, mid);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.strokeStyle = "#00ffcc";
+      ctx.lineWidth = 2;
+      const steps = plotRight - plotLeft;
+      for (let n = 0; n <= steps; n++) {
+        const t = (n / steps) * windowSeconds;
+        const y = yOf(amplitude * Math.sin(2 * Math.PI * frequency * t + phase));
+        if (n === 0) ctx.moveTo(xOf(t), y);
+        else ctx.lineTo(xOf(t), y);
+      }
+      ctx.stroke();
+    }
+
+    function makeWave() {
+      const phase = phaseRadians();
+      const real = new Float32Array(2);
+      const imag = new Float32Array(2);
+      // sin(ωt + φ) = sin(φ) cos(ωt) + cos(φ) sin(ωt)
+      real[1] = Math.sin(phase);
+      imag[1] = Math.cos(phase);
+      return audioCtx.createPeriodicWave(real, imag, { disableNormalization: true });
+    }
+
+    function startSound() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      osc = audioCtx.createOscillator();
+      gain = audioCtx.createGain();
+      osc.setPeriodicWave(makeWave());
+      osc.frequency.value = frequency;
+      gain.gain.value = amplitude * outputGain;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+    }
+
+    function stopSound() {
+      if (osc) {
+        try { osc.stop(); } catch (e) {}
+      }
+      osc = null;
+      gain = null;
+    }
+
+    function updateAudio() {
+      if (!isPlaying || !osc || !gain) return;
+      osc.frequency.value = frequency;
+      osc.setPeriodicWave(makeWave());
+      gain.gain.value = amplitude * outputGain;
+    }
+
+    function refresh() {
+      updateReadouts();
+      updateAudio();
+      drawWaveform();
+    }
+
+    frequencySlider.addEventListener("input", () => {
+      frequency = parseFloat(frequencySlider.value);
+      refresh();
+    });
+    phaseSlider.addEventListener("input", () => {
+      phaseDeg = parseFloat(phaseSlider.value);
+      refresh();
+    });
+    amplitudeSlider.addEventListener("input", () => {
+      amplitude = parseFloat(amplitudeSlider.value);
+      refresh();
+    });
+
+    toggleBtn.addEventListener("click", async () => {
+      if (isPlaying) {
+        stopSound();
+        toggleBtn.textContent = "Turn Sound On";
+        toggleBtn.classList.remove("on");
+        toggleBtn.classList.add("off");
+      } else {
+        startSound();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        toggleBtn.textContent = "Turn Sound Off";
+        toggleBtn.classList.remove("off");
+        toggleBtn.classList.add("on");
+      }
+      isPlaying = !isPlaying;
+    });
+
+    refresh();
+  </script>
+</body>
+</html>

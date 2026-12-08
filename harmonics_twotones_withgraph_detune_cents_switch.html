@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dual Tone Harmonic Mixer</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    .top-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+
+    #toggleSound, #resetAll, .tone-toggle, #toggleMode {
+      padding: 12px 24px;
+      min-width: 180px;
+      border-radius: 8px;
+      border: none;
+      font-weight: bold;
+      font-size: 1.05em;
+      cursor: pointer;
+      color: white;
+    }
+
+    #toggleSound { background-color: #007bff; }
+    #toggleSound.off { background-color: #d33; }
+
+    #resetAll { background-color: #444; }
+    #resetAll:hover { background-color: #666; }
+
+    .tone-toggle {
+      background-color: #007bff;
+    }
+    .tone-toggle.off {
+      background-color: #666;
+    }
+
+    #toggleMode {
+      background-color: #28a745;
+    }
+
+    canvas {
+      background-color: #000;
+      border: 1px solid #444;
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+
+    .tones-wrapper {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 1700px;
+    }
+
+    .tone-panel {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 14px;
+      width: 588px;
+      box-sizing: border-box;
+    }
+
+    .tone-panel h2 {
+      margin-top: 0;
+      margin-bottom: 12px;
+      font-size: 1.2em;
+    }
+
+    .tone-controls {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px;
+      background: #222;
+      border-radius: 8px;
+    }
+
+    .tone-controls label {
+      width: auto;
+      font-size: 0.95em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .partial {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #222;
+      padding: 6px 10px;
+      border-radius: 6px;
+      gap: 8px;
+    }
+
+    .partial label {
+      width: 231px;
+      text-align: left;
+      font-size: 0.85em;
+      flex-shrink: 0;
+    }
+
+    .amp {
+      width: 120px;
+      flex: 0 0 120px;
+      margin: 0 8px;
+    }
+
+    button.partial-toggle {
+      background-color: #444;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 5px 10px;
+      cursor: pointer;
+      width: 50px;
+      flex-shrink: 0;
+    }
+
+    button.on { background-color: #007bff; }
+    button.off { background-color: #666; }
+
+    .small-value {
+      display: inline-block;
+      min-width: 140px;  /* widened slightly to fit longer text */
+      color: #aaa;
+    }
+
+    input[type=number] {
+      background: #111;
+      color: #fff;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-size: 0.95em;
+      width: 100px;
+      box-sizing: border-box;
+    }
+
+    .basefreq-input {
+      width: 110px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Dual Tone Harmonic Mixer</h1>
+
+  <div class="top-controls">
+    <button id="toggleSound" class="off">Turn Sound On</button>
+    <button id="toggleTone1" class="tone-toggle on">Tone 1 On</button>
+    <button id="toggleTone2" class="tone-toggle on">Tone 2 On</button>
+    <button id="toggleMode">Switch to Cents</button>
+    <button id="resetAll">Reset All</button>
+  </div>
+
+  <canvas id="waveform" width="1100" height="240"></canvas>
+
+  <div class="tones-wrapper">
+    <div class="tone-panel">
+      <h2>Tone 1</h2>
+      <div class="tone-controls">
+        <label>
+          Base Frequency:
+          <input id="baseFreq1" class="basefreq-input" type="number" min="1" max="20000" step="any" value="220.00" />
+          <span id="baseFreq1Value" class="small-value">220.00 Hz</span>
+        </label>
+        <label>
+          Master Volume:
+          <input id="masterVol1" type="range" min="0" max="1" step="0.01" value="0.8" />
+          <span id="masterVol1Value" class="small-value">0.80</span>
+        </label>
+      </div>
+      <div class="slider-group" id="sliderGroup1"></div>
+    </div>
+
+    <div class="tone-panel">
+      <h2>Tone 2</h2>
+      <div class="tone-controls">
+        <label>
+          Base Frequency:
+          <input id="baseFreq2" class="basefreq-input" type="number" min="1" max="20000" step="any" value="330.00" />
+          <span id="baseFreq2Value" class="small-value">330.00 Hz</span>
+        </label>
+        <label>
+          Master Volume:
+          <input id="masterVol2" type="range" min="0" max="1" step="0.01" value="0.8" />
+          <span id="masterVol2Value" class="small-value">0.80</span>
+        </label>
+      </div>
+      <div class="slider-group" id="sliderGroup2"></div>
+    </div>
+  </div>
+
+  <script>
+    const harmonics = [
+      { name: "Fundamental", ratio: 1 },
+      { name: "1st Overtone", ratio: 2 },
+      { name: "2nd Overtone", ratio: 3 },
+      { name: "3rd Overtone", ratio: 4 },
+      { name: "4th Overtone", ratio: 5 },
+      { name: "5th Overtone", ratio: 6 },
+      { name: "6th Overtone", ratio: 7 },
+      { name: "7th Overtone", ratio: 8 },
+      { name: "8th Overtone", ratio: 9 },
+      { name: "9th Overtone", ratio: 10 },
+      { name: "10th Overtone", ratio: 11 },
+    ];
+
+    const k = 0.35;
+
+    function makeDefaultPartials(baseFreq) {
+      return harmonics.map((h, i) => ({
+        ...h,
+        volume: Math.exp(-k * i),
+        frequency: baseFreq * h.ratio,
+        enabled: true,
+      }));
+    }
+
+    const state = {
+      tones: [
+        {
+          id: 1,
+          baseFreq: 220,
+          masterVolume: 0.8,
+          toneEnabled: true,
+          partials: makeDefaultPartials(220),
+          oscillators: [],
+          gains: [],
+          masterGain: null,
+        },
+        {
+          id: 2,
+          baseFreq: 330,
+          masterVolume: 0.8,
+          toneEnabled: true,
+          partials: makeDefaultPartials(330),
+          oscillators: [],
+          gains: [],
+          masterGain: null,
+        }
+      ],
+      audioCtx: null,
+      isPlaying: false,
+      displayMode: 'hz',
+    };
+
+    const toggleBtn = document.getElementById("toggleSound");
+    const toggleTone1Btn = document.getElementById("toggleTone1");
+    const toggleTone2Btn = document.getElementById("toggleTone2");
+    const toggleModeBtn = document.getElementById("toggleMode");
+    const resetBtn = document.getElementById("resetAll");
+    const canvas = document.getElementById("waveform");
+    const ctx = canvas.getContext("2d");
+
+    function getFreq(tone, partial) {
+      return partial.frequency;
+    }
+
+    function clampFrequency(value) {
+      if (!isFinite(value) || value <= 0) return 1;
+      return Math.max(1, Math.min(20000, value));
+    }
+
+    function updateToneToggleButton(tone) {
+      const btn = document.getElementById(`toggleTone${tone.id}`);
+      btn.textContent = tone.toneEnabled ? `Tone ${tone.id} On` : `Tone ${tone.id} Off`;
+      btn.className = tone.toneEnabled ? "tone-toggle on" : "tone-toggle off";
+    }
+
+    function formatFreqInput(input, freq, isHz, refFreq = null) {
+      if (isHz) {
+        input.value = Number(freq).toFixed(2);
+      } else {
+        let cents = 1200 * Math.log2(freq / refFreq);
+        if (!isFinite(cents)) cents = 0;
+        input.value = cents.toFixed(2);
+      }
+    }
+
+    function createToneUI(tone) {
+      const sliderGroup = document.getElementById(`sliderGroup${tone.id}`);
+      sliderGroup.innerHTML = "";
+
+      [...tone.partials].reverse().forEach((p, iRev) => {
+        const i = tone.partials.length - 1 - iRev;
+        const div = document.createElement("div");
+        div.className = "partial";
+
+        const label = document.createElement("label");
+        label.id = `label-${tone.id}-${i}`;
+
+        const ampSlider = document.createElement("input");
+        ampSlider.type = "range";
+        ampSlider.className = "amp";
+        ampSlider.min = 0;
+        ampSlider.max = 1;
+        ampSlider.step = 0.01;
+        ampSlider.value = p.volume.toFixed(2);
+        ampSlider.addEventListener("input", (e) => {
+          tone.partials[i].volume = parseFloat(e.target.value);
+          updateToneVolumes(tone);
+          drawWaveform();
+        });
+
+        const btn = document.createElement("button");
+        btn.textContent = p.enabled ? "On" : "Off";
+        btn.className = p.enabled ? "partial-toggle on" : "partial-toggle off";
+        btn.addEventListener("click", () => {
+          tone.partials[i].enabled = !tone.partials[i].enabled;
+          btn.textContent = tone.partials[i].enabled ? "On" : "Off";
+          btn.className = tone.partials[i].enabled
+            ? "partial-toggle on"
+            : "partial-toggle off";
+          updateToneVolumes(tone);
+          updateToneFrequencies(tone);
+          drawWaveform();
+        });
+
+        const freqInput = document.createElement("input");
+        freqInput.type = "number";
+        freqInput.className = "freq-input";
+        freqInput.step = "any";
+        freqInput.inputMode = state.displayMode === 'cents' ? 'decimal' : 'numeric';
+        freqInput.value = state.displayMode === 'hz'
+          ? Number(p.frequency).toFixed(2)
+          : (1200 * Math.log2(p.frequency / tone.baseFreq)).toFixed(2);
+
+        const applyFreqInput = (e) => {
+          if (e.type === 'input') return;
+
+          let value = parseFloat(freqInput.value);
+          if (isNaN(value)) value = 0;
+
+          let newFreq = state.displayMode === 'cents'
+            ? tone.baseFreq * Math.pow(2, value / 1200)
+            : value;
+
+          newFreq = clampFrequency(newFreq);
+          tone.partials[i].frequency = newFreq;
+
+          formatFreqInput(freqInput, newFreq, state.displayMode === 'hz', tone.baseFreq);
+
+          updateToneFrequencies(tone);
+          updateToneLabels(tone);
+          drawWaveform();
+        };
+
+        freqInput.addEventListener("input", applyFreqInput);
+        freqInput.addEventListener("change", applyFreqInput);
+        freqInput.addEventListener("blur", applyFreqInput);
+
+        div.appendChild(label);
+        div.appendChild(ampSlider);
+        div.appendChild(btn);
+        div.appendChild(freqInput);
+        sliderGroup.appendChild(div);
+      });
+
+      updateToneLabels(tone);
+      updateToneToggleButton(tone);
+    }
+
+    function createAllUI() {
+      state.tones.forEach(createToneUI);
+      updateTopControls();
+      normalizeNumberInputSpinner();
+    }
+
+    function updateTopControls() {
+      state.tones.forEach((tone) => {
+        const id = tone.id;
+        const baseInput = document.getElementById(`baseFreq${id}`);
+        const valueSpan = document.getElementById(`baseFreq${id}Value`);
+
+        baseInput.step = "any";
+        baseInput.inputMode = (state.displayMode === 'cents' && id === 2) ? 'decimal' : 'numeric';
+
+        if (state.displayMode === 'hz' || id === 1) {
+          baseInput.value = Number(tone.baseFreq).toFixed(2);
+          valueSpan.textContent = `${Number(tone.baseFreq).toFixed(2)} Hz`;
+        } else {
+          const cents = 1200 * Math.log2(tone.baseFreq / state.tones[0].baseFreq);
+          baseInput.value = Number(cents).toFixed(2);
+          valueSpan.textContent = `${Number(cents).toFixed(2)} cents from Tone 1: ${Number(tone.baseFreq).toFixed(2)} Hz`;
+        }
+
+        document.getElementById(`masterVol${id}`).value = tone.masterVolume;
+        document.getElementById(`masterVol${id}Value`).textContent = tone.masterVolume.toFixed(2);
+        updateToneToggleButton(tone);
+      });
+    }
+
+    function updateToneLabels(tone) {
+      tone.partials.forEach((p, i) => {
+        const actual = getFreq(tone, p).toFixed(1);
+        const label = document.getElementById(`label-${tone.id}-${i}`);
+        if (label) {
+          label.textContent = `${p.name} – ×${p.ratio} – ${actual} Hz`;
+        }
+      });
+    }
+
+    function initAudio() {
+      if (!state.audioCtx) {
+        state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function effectiveToneGain(tone) {
+      return tone.toneEnabled ? tone.masterVolume * 0.12 : 0;
+    }
+
+    function startSound() {
+      initAudio();
+
+      state.tones.forEach((tone) => {
+        tone.oscillators = [];
+        tone.gains = [];
+        tone.masterGain = state.audioCtx.createGain();
+        tone.masterGain.gain.value = effectiveToneGain(tone);
+        tone.masterGain.connect(state.audioCtx.destination);
+
+        tone.partials.forEach((p) => {
+          const osc = state.audioCtx.createOscillator();
+          const gain = state.audioCtx.createGain();
+
+          osc.frequency.value = getFreq(tone, p);
+          gain.gain.value = p.enabled ? p.volume : 0;
+
+          osc.connect(gain).connect(tone.masterGain);
+          osc.start();
+
+          tone.oscillators.push(osc);
+          tone.gains.push(gain);
+        });
+      });
+    }
+
+    function stopSound() {
+      state.tones.forEach((tone) => {
+        tone.oscillators.forEach((osc) => {
+          try { osc.stop(); } catch (e) {}
+        });
+        tone.oscillators = [];
+        tone.gains = [];
+        tone.masterGain = null;
+      });
+    }
+
+    function updateToneVolumes(tone) {
+      if (!state.isPlaying) return;
+
+      if (tone.masterGain) {
+        tone.masterGain.gain.value = effectiveToneGain(tone);
+      }
+
+      tone.partials.forEach((p, i) => {
+        if (tone.gains[i]) {
+          tone.gains[i].gain.value = p.enabled ? p.volume : 0;
+        }
+      });
+
+      updateToneLabels(tone);
+      updateToneToggleButton(tone);
+    }
+
+    function updateToneFrequencies(tone) {
+      if (!state.isPlaying) return;
+
+      tone.partials.forEach((p, i) => {
+        if (tone.oscillators[i]) {
+          tone.oscillators[i].frequency.value = getFreq(tone, p);
+        }
+      });
+
+      updateToneLabels(tone);
+    }
+
+    function setBaseFrequency(tone, newBaseFreq) {
+      const ratioScale = newBaseFreq / tone.baseFreq;
+      tone.partials.forEach((p) => {
+        p.frequency = clampFrequency(p.frequency * ratioScale);
+      });
+      tone.baseFreq = newBaseFreq;
+      updateToneFrequencies(tone);
+      updateToneLabels(tone);
+      createToneUI(tone);
+      updateTopControls();
+      drawWaveform();
+    }
+
+    function drawWaveform() {
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const samples = 1200;
+      const periods = 3;
+      const highestBase = Math.max(...state.tones.map(t => t.baseFreq));
+      const T = 1 / highestBase;
+      const dt = (periods * T) / samples;
+
+      const waveform = [];
+
+      for (let n = 0; n < samples; n++) {
+        const t = n * dt;
+        let y = 0;
+
+        state.tones.forEach((tone) => {
+          if (!tone.toneEnabled) return;
+
+          let toneY = 0;
+          tone.partials.forEach((p) => {
+            if (p.enabled) {
+              toneY += p.volume * Math.sin(2 * Math.PI * getFreq(tone, p) * t);
+            }
+          });
+          y += toneY * tone.masterVolume;
+        });
+
+        waveform.push(y);
+      }
+
+      const max = Math.max(...waveform.map(v => Math.abs(v))) || 1;
+
+      ctx.beginPath();
+      ctx.strokeStyle = "#00ffcc";
+      for (let n = 0; n < samples; n++) {
+        const x = (n / (samples - 1)) * width;
+        const y = height / 2 - (waveform[n] / max) * (height / 2 - 12);
+        if (n === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.strokeStyle = "#444";
+      ctx.moveTo(0, height / 2);
+      ctx.lineTo(width, height / 2);
+      ctx.stroke();
+    }
+
+    function resetAll() {
+      stopSound();
+      state.isPlaying = false;
+
+      state.tones[0].baseFreq = 220;
+      state.tones[0].masterVolume = 0.8;
+      state.tones[0].toneEnabled = true;
+      state.tones[0].partials = makeDefaultPartials(220);
+
+      state.tones[1].baseFreq = 330;
+      state.tones[1].masterVolume = 0.8;
+      state.tones[1].toneEnabled = true;
+      state.tones[1].partials = makeDefaultPartials(330);
+
+      state.displayMode = 'hz';
+      toggleModeBtn.textContent = "Switch to Cents";
+
+      toggleBtn.textContent = "Turn Sound On";
+      toggleBtn.classList.remove("on");
+      toggleBtn.classList.add("off");
+
+      createAllUI();
+      drawWaveform();
+    }
+
+    function normalizeNumberInputSpinner() {
+      document.querySelectorAll('input[type="number"][step="any"]').forEach(input => {
+        input.addEventListener('wheel', e => {
+          if (document.activeElement !== input) return;
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 1 : -1;
+          let val = parseFloat(input.value) || 0;
+          input.value = val + delta;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, { passive: false });
+
+        input.addEventListener('mousedown', e => {
+          if (e.button !== 0) return;
+          const rect = input.getBoundingClientRect();
+          const spinnerWidth = 20;
+          if (e.clientX < rect.right - spinnerWidth) return;
+
+          const isUp = e.clientY < rect.top + rect.height / 2;
+          let val = parseFloat(input.value) || 0;
+          input.value = val + (isUp ? 1 : -1);
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          e.preventDefault();
+        });
+      });
+    }
+
+    toggleBtn.addEventListener("click", async () => {
+      if (state.isPlaying) {
+        stopSound();
+        toggleBtn.textContent = "Turn Sound On";
+        toggleBtn.classList.remove("on");
+        toggleBtn.classList.add("off");
+      } else {
+        startSound();
+        if (state.audioCtx && state.audioCtx.state === "suspended") {
+          await state.audioCtx.resume();
+        }
+        toggleBtn.textContent = "Turn Sound Off";
+        toggleBtn.classList.remove("off");
+        toggleBtn.classList.add("on");
+      }
+      state.isPlaying = !state.isPlaying;
+    });
+
+    toggleTone1Btn.addEventListener("click", () => {
+      state.tones[0].toneEnabled = !state.tones[0].toneEnabled;
+      updateToneVolumes(state.tones[0]);
+      updateToneToggleButton(state.tones[0]);
+      drawWaveform();
+    });
+
+    toggleTone2Btn.addEventListener("click", () => {
+      state.tones[1].toneEnabled = !state.tones[1].toneEnabled;
+      updateToneVolumes(state.tones[1]);
+      updateToneToggleButton(state.tones[1]);
+      drawWaveform();
+    });
+
+    toggleModeBtn.addEventListener("click", () => {
+      state.displayMode = state.displayMode === 'hz' ? 'cents' : 'hz';
+      toggleModeBtn.textContent = `Switch to ${state.displayMode === 'hz' ? 'Cents' : 'Hz'}`;
+      createAllUI();
+      drawWaveform();
+    });
+
+    resetBtn.addEventListener("click", resetAll);
+
+    [1, 2].forEach((id) => {
+      const tone = state.tones[id - 1];
+      const baseFreqInput = document.getElementById(`baseFreq${id}`);
+
+      const applyBaseFreqInput = (e) => {
+        if (e.type === 'input') return;
+
+        let value = parseFloat(baseFreqInput.value);
+        if (isNaN(value)) return;
+
+        let newBase = (id === 1 || state.displayMode === 'hz')
+          ? value
+          : state.tones[0].baseFreq * Math.pow(2, value / 1200);
+
+        newBase = clampFrequency(newBase);
+        setBaseFrequency(tone, newBase);
+
+        if (state.displayMode === 'hz' || id === 1) {
+          baseFreqInput.value = Number(newBase).toFixed(2);
+        } else {
+          const cents = 1200 * Math.log2(newBase / state.tones[0].baseFreq);
+          baseFreqInput.value = Number(cents).toFixed(2);
+        }
+      };
+
+      baseFreqInput.addEventListener("input", applyBaseFreqInput);
+      baseFreqInput.addEventListener("change", applyBaseFreqInput);
+      baseFreqInput.addEventListener("blur", applyBaseFreqInput);
+
+      document.getElementById(`masterVol${id}`).addEventListener("input", (e) => {
+        tone.masterVolume = parseFloat(e.target.value);
+        document.getElementById(`masterVol${id}Value`).textContent = tone.masterVolume.toFixed(2);
+        updateToneVolumes(tone);
+        drawWaveform();
+      });
+    });
+
+    createAllUI();
+    drawWaveform();
+  </script>
+</body>
+</html>
