@@ -2,7 +2,7 @@
 
 Four single-page tools for sine waves, harmonics, and Fourier coefficients. Each file is plain HTML and runs in a browser, with no build step.
 
-Open [index.html](index.html) locally, or, once GitHub Pages is enabled, [pvankranenburg.github.io/smt2026](https://pvankranenburg.github.io/smt2026/).
+Open [index.html](index.html) locally, or online: [pvankranenburg.github.io/smt2026](https://pvankranenburg.github.io/smt2026/).
 
 ## Partial Volume Mixer
 
