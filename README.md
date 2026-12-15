@@ -1,6 +1,6 @@
 # smt2026
 
-Three single-page tools for hearing and seeing sine waves and harmonics. Each file is plain HTML and runs in a browser, with no build step.
+Four single-page tools for sine waves, harmonics, and Fourier coefficients. Each file is plain HTML and runs in a browser, with no build step.
 
 Open [index.html](index.html) locally, or, once GitHub Pages is enabled, [pvankranenburg.github.io/smt2026](https://pvankranenburg.github.io/smt2026/).
 
@@ -22,7 +22,13 @@ Two tones at once, starting a perfect fifth apart (220 Hz and 330 Hz). Each tone
 
 One sine wave, for the shape y(t) = A sin(2πft + φ). Sliders set frequency, period, phase, and amplitude. The graph shows the first 20 milliseconds, and the same wave can be played.
 
-Sound on every page starts only after you turn it on.
+The mixers and the sinusoid play sound after you turn it on.
+
+## Fourier Coefficient
+
+[fourier_coefficient.html](fourier_coefficient.html)
+
+A complex Fourier coefficient chosen by clicking the complex plane. The page shows its real part, imaginary part, magnitude, and phase, then the cosine part, the sine part, and their sum at a frequency ω in hertz.
 
 ## License
 

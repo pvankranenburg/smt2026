@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fourier Coefficient</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { margin-bottom: 10px; }
+    h2 { margin: 0 0 10px; font-size: 1.15em; }
+
+    .explain, .caption {
+      max-width: 760px;
+      margin: 0 0 18px;
+      color: #ccc;
+      font-size: 0.95em;
+      line-height: 1.45;
+      text-align: center;
+    }
+    .caption { margin: 8px 0 0; text-align: left; max-width: none; }
+
+    .stage {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 1180px;
+      margin-bottom: 30px;
+    }
+    .panel {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 14px;
+      box-sizing: border-box;
+      max-width: 100%;
+    }
+    .plane-panel { width: 480px; }
+    .wave-panel { width: 660px; }
+
+    canvas {
+      background-color: #000;
+      border: 1px solid #444;
+      border-radius: 6px;
+      max-width: 100%;
+      height: auto;
+    }
+    #plane { cursor: crosshair; touch-action: none; }
+
+    .facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .fact {
+      background: #222;
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.85em;
+    }
+    .fact span:last-child { color: #aaa; text-align: right; }
+    .phase-fact { grid-column: 1 / -1; }
+
+    .control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #222;
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+    label {
+      width: 120px;
+      text-align: left;
+      font-size: 0.85em;
+      flex-shrink: 0;
+    }
+    input[type=range] { flex: 1; margin: 0 8px; }
+    .readout {
+      width: 80px;
+      text-align: right;
+      color: #aaa;
+      font-size: 0.85em;
+      flex-shrink: 0;
+    }
+
+    .wave-title {
+      margin: 14px 0 2px;
+      font-size: 0.95em;
+    }
+    .wave-title span {
+      color: #888;
+      font-weight: normal;
+      margin-left: 8px;
+    }
+    .formula {
+      margin: 0 0 6px;
+      color: #00ffcc;
+      font-size: 1.05em;
+    }
+  </style>
+</head>
+<body>
+  <h1>Fourier Coefficient</h1>
+  <p class="explain">
+    A complex coefficient c = d e<sup>iφ</sup> picks out one frequency of a real signal.
+    Click the plane to choose c. Here ω is the frequency in hertz (as in Müller 2015), not radians per second.
+    The frequency component is 2 d cos(2π ω t + φ). It is the sum of a cosine part,
+    weighted by the real part, and a sine part, weighted by the imaginary part.
+    The darker vector is the complex conjugate.
+  </p>
+
+  <div class="stage">
+    <section class="panel plane-panel">
+      <h2>Complex plane</h2>
+      <canvas id="plane" width="440" height="440"></canvas>
+      <div class="facts">
+        <div class="fact"><span>Real</span><span id="reValue"></span></div>
+        <div class="fact"><span>Imaginary</span><span id="imValue"></span></div>
+        <div class="fact"><span>Magnitude d</span><span id="magValue"></span></div>
+        <div class="fact phase-fact"><span>Phase φ</span><span id="phaseValue"></span></div>
+      </div>
+    </section>
+
+    <section class="panel wave-panel">
+      <h2>Frequency component</h2>
+      <div class="control">
+        <label for="frequency">Frequency ω</label>
+        <input id="frequency" type="range" min="0.5" max="8" step="0.1" value="2">
+        <span id="frequencyValue" class="readout"></span>
+      </div>
+
+      <p class="wave-title">Cosine part <span>2 d cos(φ) cos(2π ω t)</span></p>
+      <p class="formula" id="cosFormula"></p>
+      <canvas id="cosWave" width="620" height="150"></canvas>
+
+      <p class="wave-title">Sine part <span>−2 d sin(φ) sin(2π ω t)</span></p>
+      <p class="formula" id="sinFormula"></p>
+      <canvas id="sinWave" width="620" height="150"></canvas>
+
+      <p class="wave-title">Sum <span>2 d cos(2π ω t + φ)</span></p>
+      <p class="formula" id="sumFormula"></p>
+      <canvas id="sumWave" width="620" height="150"></canvas>
+      <p class="caption">Horizontal axis: 1 second. Vertical scale: −3 to +3, shared by all three graphs.</p>
+    </section>
+  </div>
+
+  <script>
+    const axisLimit = 1;
+    const planePad = 36;
+    const windowSeconds = 1;
+    const waveScale = 3;
+
+    const plane = document.getElementById("plane");
+    const planeCtx = plane.getContext("2d");
+    const cosCanvas = document.getElementById("cosWave");
+    const sinCanvas = document.getElementById("sinWave");
+    const sumCanvas = document.getElementById("sumWave");
+    const cosCtx = cosCanvas.getContext("2d");
+    const sinCtx = sinCanvas.getContext("2d");
+    const sumCtx = sumCanvas.getContext("2d");
+
+    const frequencySlider = document.getElementById("frequency");
+    const frequencyValue = document.getElementById("frequencyValue");
+    const reValue = document.getElementById("reValue");
+    const imValue = document.getElementById("imValue");
+    const magValue = document.getElementById("magValue");
+    const phaseValue = document.getElementById("phaseValue");
+    const cosFormula = document.getElementById("cosFormula");
+    const sinFormula = document.getElementById("sinFormula");
+    const sumFormula = document.getElementById("sumFormula");
+
+    let re = 0.6;
+    let im = 0.45;
+    let omega = parseFloat(frequencySlider.value);
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function magnitude() {
+      return Math.hypot(re, im);
+    }
+
+    function phase() {
+      return Math.atan2(im, re);
+    }
+
+    function formatSigned(value, digits) {
+      const text = Math.abs(value).toFixed(digits);
+      return (value < 0 ? "−" : "") + text;
+    }
+
+    function formatOmega(hz) {
+      return (Math.round(hz * 10) / 10).toFixed(1);
+    }
+
+    function cosinePart(t) {
+      const d = magnitude();
+      const phi = phase();
+      return 2 * d * Math.cos(phi) * Math.cos(2 * Math.PI * omega * t);
+    }
+
+    function sinePart(t) {
+      const d = magnitude();
+      const phi = phase();
+      return -2 * d * Math.sin(phi) * Math.sin(2 * Math.PI * omega * t);
+    }
+
+    function planeToComplex(px, py) {
+      const span = plane.width - 2 * planePad;
+      const nextRe = ((px - planePad) / span) * 2 * axisLimit - axisLimit;
+      const nextIm = axisLimit - ((py - planePad) / span) * 2 * axisLimit;
+      return {
+        re: clamp(nextRe, -axisLimit, axisLimit),
+        im: clamp(nextIm, -axisLimit, axisLimit),
+      };
+    }
+
+    function complexToPlane(valueRe, valueIm) {
+      const span = plane.width - 2 * planePad;
+      const x = planePad + ((valueRe + axisLimit) / (2 * axisLimit)) * span;
+      const y = planePad + ((axisLimit - valueIm) / (2 * axisLimit)) * span;
+      return { x, y };
+    }
+
+    function updateReadouts() {
+      const d = magnitude();
+      const phi = phase();
+      const degrees = phi * 180 / Math.PI;
+      const cosAmp = 2 * d * Math.cos(phi);
+      const sinAmp = -2 * d * Math.sin(phi);
+      const phaseSign = phi < 0 ? "−" : "+";
+      const omegaText = formatOmega(omega);
+
+      reValue.textContent = formatSigned(re, 2);
+      imValue.textContent = formatSigned(im, 2);
+      magValue.textContent = d.toFixed(2);
+      phaseValue.textContent =
+        formatSigned(degrees, 0) + "° – " + formatSigned(phi, 2) + " rad";
+      frequencyValue.textContent = omegaText + " Hz";
+
+      cosFormula.textContent =
+        formatSigned(cosAmp, 2) + " cos(2π · " + omegaText + " t)";
+      sinFormula.textContent =
+        formatSigned(sinAmp, 2) + " sin(2π · " + omegaText + " t)";
+      sumFormula.textContent =
+        formatSigned(2 * d, 2) + " cos(2π · " + omegaText + " t " +
+        phaseSign + " " + Math.abs(phi).toFixed(2) + ")";
+    }
+
+    function drawPlane() {
+      const ctx = planeCtx;
+      const w = plane.width;
+      const h = plane.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = "12px sans-serif";
+      ctx.lineWidth = 1;
+
+      ctx.strokeStyle = "#2a2a2a";
+      ctx.beginPath();
+      for (let tick = -1; tick <= 1; tick += 0.5) {
+        const p = complexToPlane(tick, 0);
+        const q = complexToPlane(0, tick);
+        ctx.moveTo(p.x, planePad);
+        ctx.lineTo(p.x, h - planePad);
+        ctx.moveTo(planePad, q.y);
+        ctx.lineTo(w - planePad, q.y);
+      }
+      ctx.stroke();
+
+      const origin = complexToPlane(0, 0);
+      const right = complexToPlane(axisLimit, 0);
+      const top = complexToPlane(0, axisLimit);
+      ctx.strokeStyle = "#666";
+      ctx.beginPath();
+      ctx.moveTo(planePad, origin.y);
+      ctx.lineTo(w - planePad, origin.y);
+      ctx.moveTo(origin.x, planePad);
+      ctx.lineTo(origin.x, h - planePad);
+      ctx.stroke();
+
+      ctx.fillStyle = "#888";
+      ctx.textAlign = "center";
+      ctx.fillText("−1", complexToPlane(-1, 0).x, origin.y + 16);
+      ctx.fillText("1", complexToPlane(1, 0).x, origin.y + 16);
+      ctx.fillText("Re", right.x - 14, origin.y - 8);
+      ctx.textAlign = "left";
+      ctx.fillText("1", origin.x + 6, complexToPlane(0, 1).y + 4);
+      ctx.fillText("−1", origin.x + 6, complexToPlane(0, -1).y + 4);
+      ctx.fillText("Im", origin.x + 6, top.y + 14);
+
+      const tip = complexToPlane(re, im);
+      ctx.strokeStyle = "#355e66";
+      ctx.beginPath();
+      ctx.moveTo(tip.x, origin.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.lineTo(origin.x, tip.y);
+      ctx.stroke();
+
+      const phi = phase();
+      if (magnitude() > 0.05) {
+        ctx.strokeStyle = "#ffcc66";
+        ctx.beginPath();
+        const arcSteps = 32;
+        for (let i = 0; i <= arcSteps; i++) {
+          const angle = phi * (i / arcSteps);
+          const ax = origin.x + 34 * Math.cos(angle);
+          const ay = origin.y - 34 * Math.sin(angle);
+          if (i === 0) ctx.moveTo(ax, ay);
+          else ctx.lineTo(ax, ay);
+        }
+        ctx.stroke();
+      }
+
+      drawVector(re, -im, "#555555");
+      if (Math.abs(im) > 0.08) {
+        const conj = complexToPlane(re, -im);
+        const labelY = conj.y + (im > 0 ? 16 : -8);
+        ctx.fillStyle = "#555555";
+        if (conj.x > w - 40) {
+          ctx.textAlign = "right";
+          ctx.fillText("c*", conj.x - 8, labelY);
+        } else {
+          ctx.textAlign = "left";
+          ctx.fillText("c*", conj.x + 8, labelY);
+        }
+      }
+
+      drawVector(re, im, "#00ffcc");
+    }
+
+    function drawVector(valueRe, valueIm, color) {
+      const ctx = planeCtx;
+      const origin = complexToPlane(0, 0);
+      const tip = complexToPlane(valueRe, valueIm);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.stroke();
+
+      const pixLen = Math.hypot(tip.x - origin.x, tip.y - origin.y);
+      if (pixLen > 16) {
+        const ang = Math.atan2(tip.y - origin.y, tip.x - origin.x);
+        const head = 12;
+        ctx.beginPath();
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(
+          tip.x - head * Math.cos(ang - 0.4),
+          tip.y - head * Math.sin(ang - 0.4)
+        );
+        ctx.moveTo(tip.x, tip.y);
+        ctx.lineTo(
+          tip.x - head * Math.cos(ang + 0.4),
+          tip.y - head * Math.sin(ang + 0.4)
+        );
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 5, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    function drawCurve(canvas, ctx, color, sample) {
+      const width = canvas.width;
+      const height = canvas.height;
+      const mid = height / 2;
+      const scale = mid - 16;
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = "12px sans-serif";
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#2a2a2a";
+      ctx.beginPath();
+      ctx.moveTo(0, mid - scale);
+      ctx.lineTo(width, mid - scale);
+      ctx.moveTo(0, mid + scale);
+      ctx.lineTo(width, mid + scale);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#444";
+      ctx.beginPath();
+      ctx.moveTo(0, mid);
+      ctx.lineTo(width, mid);
+      ctx.stroke();
+
+      ctx.fillStyle = "#888";
+      ctx.textAlign = "left";
+      ctx.fillText("+3", 6, mid - scale + 14);
+      ctx.fillText("−3", 6, mid + scale - 4);
+      ctx.fillText("0", 4, height - 6);
+      ctx.textAlign = "right";
+      ctx.fillText("1 s", width - 6, height - 6);
+
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      const steps = width - 1;
+      for (let n = 0; n <= steps; n++) {
+        const t = (n / steps) * windowSeconds;
+        const y = mid - (sample(t) / waveScale) * scale;
+        if (n === 0) ctx.moveTo(n, y);
+        else ctx.lineTo(n, y);
+      }
+      ctx.stroke();
+    }
+
+    function refresh() {
+      updateReadouts();
+      drawPlane();
+      drawCurve(cosCanvas, cosCtx, "#7eb6ff", cosinePart);
+      drawCurve(sinCanvas, sinCtx, "#ffb86b", sinePart);
+      drawCurve(sumCanvas, sumCtx, "#00ffcc", (t) => cosinePart(t) + sinePart(t));
+    }
+
+    function setFromPointer(event) {
+      const rect = plane.getBoundingClientRect();
+      const px = (event.clientX - rect.left) * (plane.width / rect.width);
+      const py = (event.clientY - rect.top) * (plane.height / rect.height);
+      const next = planeToComplex(px, py);
+      re = next.re;
+      im = next.im;
+      refresh();
+    }
+
+    plane.addEventListener("pointerdown", (event) => {
+      plane.setPointerCapture(event.pointerId);
+      setFromPointer(event);
+    });
+    plane.addEventListener("pointermove", (event) => {
+      if (!plane.hasPointerCapture(event.pointerId)) return;
+      setFromPointer(event);
+    });
+
+    frequencySlider.addEventListener("input", () => {
+      omega = parseFloat(frequencySlider.value);
+      refresh();
+    });
+
+    refresh();
+  </script>
+</body>
+</html>
