@@ -120,11 +120,15 @@
 <body>
   <h1>Fourier Coefficient</h1>
   <p class="explain">
-    A complex coefficient c = d e<sup>iφ</sup> picks out one frequency of a real signal.
-    Click the plane to choose c. Here ω is the frequency in hertz (as in Müller 2015), not radians per second.
-    The frequency component is 2 d cos(2π ω t + φ). It is the sum of a cosine part,
-    weighted by the real part, and a sine part, weighted by the imaginary part.
-    The darker vector is the complex conjugate.
+    Click the plane to choose c(ω) = d e<sup>iφ</sup>.
+    For a real signal, the coefficient at the negative frequency is the complex conjugate,
+    c(−ω) = c(ω)*. That is the darker vector.
+    Here ω is the frequency in hertz (as in Müller 2015), not radians per second.
+  </p>
+  <p class="explain">
+    The graphs on the right include both coefficients:
+    c(ω) e<sup>i 2π ω t</sup> + c(−ω) e<sup>−i 2π ω t</sup> = 2 d cos(2π ω t + φ).
+    The cosine part is weighted by the real part, and the sine part by the imaginary part.
   </p>
 
   <div class="stage">
@@ -140,7 +144,7 @@
     </section>
 
     <section class="panel wave-panel">
-      <h2>Frequency component</h2>
+      <h2>c(ω) and c(−ω)</h2>
       <div class="control">
         <label for="frequency">Frequency ω</label>
         <input id="frequency" type="range" min="0.5" max="8" step="0.1" value="2">
@@ -155,10 +159,10 @@
       <p class="formula" id="sinFormula"></p>
       <canvas id="sinWave" width="620" height="150"></canvas>
 
-      <p class="wave-title">Sum <span>2 d cos(2π ω t + φ)</span></p>
+      <p class="wave-title">Sum of c(ω) and c(−ω) <span>2 d cos(2π ω t + φ)</span></p>
       <p class="formula" id="sumFormula"></p>
       <canvas id="sumWave" width="620" height="150"></canvas>
-      <p class="caption">Horizontal axis: 1 second. Vertical scale: −3 to +3, shared by all three graphs.</p>
+      <p class="caption">Each curve includes both c(ω) and c(−ω). Horizontal axis: 1 second. Vertical scale: −3 to +3, shared by all three graphs.</p>
     </section>
   </div>
 
@@ -331,20 +335,29 @@
       }
 
       drawVector(re, -im, "#555555");
-      if (Math.abs(im) > 0.08) {
-        const conj = complexToPlane(re, -im);
-        const labelY = conj.y + (im > 0 ? 16 : -8);
-        ctx.fillStyle = "#555555";
-        if (conj.x > w - 40) {
-          ctx.textAlign = "right";
-          ctx.fillText("c*", conj.x - 8, labelY);
-        } else {
-          ctx.textAlign = "left";
-          ctx.fillText("c*", conj.x + 8, labelY);
-        }
-      }
-
       drawVector(re, im, "#00ffcc");
+      if (Math.abs(im) > 0.08) {
+        labelCoefficient(re, im, "c(ω)", "#00ffcc");
+        labelCoefficient(re, -im, "c(−ω)", "#555555");
+      } else if (magnitude() > 0.05) {
+        labelCoefficient(re, im, "c(ω) = c(−ω)", "#00ffcc");
+      }
+    }
+
+    function labelCoefficient(valueRe, valueIm, text, color) {
+      const ctx = planeCtx;
+      const point = complexToPlane(valueRe, valueIm);
+      const above = valueIm > 0;
+      const labelY = point.y + (above ? -8 : 16);
+      ctx.fillStyle = color;
+      ctx.font = "12px sans-serif";
+      if (point.x > plane.width - 72) {
+        ctx.textAlign = "right";
+        ctx.fillText(text, point.x - 8, labelY);
+      } else {
+        ctx.textAlign = "left";
+        ctx.fillText(text, point.x + 8, labelY);
+      }
     }
 
     function drawVector(valueRe, valueIm, color) {

@@ -28,7 +28,7 @@ The mixers and the sinusoid play sound after you turn it on.
 
 [fourier_coefficient.html](fourier_coefficient.html)
 
-A complex Fourier coefficient chosen by clicking the complex plane. The page shows its real part, imaginary part, magnitude, and phase, then the cosine part, the sine part, and their sum at a frequency ω in hertz.
+A complex Fourier coefficient c(ω) chosen by clicking the complex plane. For a real signal, c(−ω) is the conjugate. The page shows both, then the cosine part, the sine part, and their sum at a frequency ω in hertz.
 
 ## License
 
